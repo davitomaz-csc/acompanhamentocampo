@@ -134,7 +134,7 @@ header .stpill.ok{background:#15803d}header .stpill.wait{background:#0e7490}head
  Modo B (acompanhamento individual de carro ou ônibus). GPS contínuo, paradas com raio de tolerância, embarques/desembarques,
  fechamento com métricas e arquivo para importar no computador. Vistoria de pontos: checklist, fotos e posição pelo GPS.
  Tudo fica guardado no próprio celular até ser enviado. */
-const APP='Estúdio de Rotas Campo 2.13.4 · by Davi';
+const APP='Estúdio de Rotas Campo 2.13.5 · by Davi';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=(p='i')=>p+Date.now().toString(36).slice(-6)+Math.random().toString(36).slice(2,6);
@@ -371,10 +371,10 @@ function sstPageHtml(d){const v=d.v,o=v?.sst,line=d.line;
  const vl=(v.ver||[]).length?`<span class="vl">🗂 ${v.ver.map(x=>`v${x.v} realizada por ${esc(x.by||'—')}${x.mat?' (mat. '+esc(x.mat)+')':''} em ${fdate(x.at)}`).join(' · ')}</span>`:'';
  return `<section class="pg">${head}
  <div class="r1">${ph[0]?`<img class="ph" src="${ph[0]}" alt="Foto do ponto">`:'<div class="ph none">Sem foto</div>'}<div class="box"><h2>🗒 Identificação do ponto</h2>${ident}</div><div class="col"><div class="box"><h2>☑ Classificação do ponto</h2><div class="cls">${Object.entries(SST_CLS).map(([k,[l,cc]])=>`<div class="cb ${cc} ${o.cls===k?'on':''}">${o.cls===k?'☑':'☐'} ${l}</div>`).join('')}</div></div><div class="box"><h2>👁 Condição observada</h2><div class="obs">${esc(o.obs||'—')}</div></div></div></div>
- <div class="r2"><div class="box"><h2>⚠ Aspectos, agentes e riscos identificados</h2><table class="tb"><tr><th>Aspecto / condição</th><th>Agente de perigo</th><th>Risco identificado</th><th>Consequência potencial</th></tr>${(o.asp||[]).map(a=>`<tr><td>${esc(a.a)}</td><td>${esc(a.ag||'')}</td><td>${esc(a.ri||'')}</td><td>${esc(a.co||'')}</td></tr>`).join('')||'<tr><td colspan="4" class="mu">Nenhum aspecto de risco identificado.</td></tr>'}</table></div>
+ <div class="r2${(o.asp||[]).length>=6?' stack':''}"><div class="box"><h2>⚠ Aspectos, agentes e riscos identificados</h2><table class="tb"><tr><th>Aspecto / condição</th><th>Agente de perigo</th><th>Risco identificado</th><th>Consequência potencial</th></tr>${(o.asp||[]).map(a=>`<tr><td>${esc(a.a)}</td><td>${esc(a.ag||'')}</td><td>${esc(a.ri||'')}</td><td>${esc(a.co||'')}</td></tr>`).join('')||'<tr><td colspan="4" class="mu">Nenhum aspecto de risco identificado.</td></tr>'}</table></div>
   <div class="box"><h2>📊 Avaliação de riscos — matriz de consequências</h2><div class="mxw">${mx}${res}</div></div></div>
- <div class="r2"><div class="box"><h2>⚙ Medidas de controle e recomendações</h2><table class="tb"><tr><th>Medida / orientação</th><th>Tipo de controle</th></tr>${(o.med||[]).map(m=>`<tr><td>☑ ${esc(m.t)}</td><td>${esc(m.tipo||'')}</td></tr>`).join('')||'<tr><td colspan="2" class="mu">Nenhuma medida indicada.</td></tr>'}</table></div>
-  <div class="box"><h2>📋 Parecer técnico da vistoria</h2><div class="par"><div><small>Situação final do ponto</small><span class="pill big ${cls[1]}">${cls[0]}</span></div><div><b>Justificativa</b><p>${esc(o.just||'—')}</p>${o.rest?.length?`<b>Restrições e recomendações</b><ul>${o.rest.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}</div></div></div></div>
+ <div class="r2${((o.just?.length||0)+(o.rest||[]).join('').length>420||(o.rest||[]).length>=4||!(o.med||[]).length)?' stack':''}"><div class="box"><h2>⚙ Medidas de controle e recomendações</h2><table class="tb"><tr><th>Medida / orientação</th><th>Tipo de controle</th></tr>${(o.med||[]).map(m=>`<tr><td>☑ ${esc(m.t)}</td><td>${esc(m.tipo||'')}</td></tr>`).join('')||'<tr><td colspan="2" class="mu">Nenhuma medida indicada.</td></tr>'}</table></div>
+  <div class="box"><h2>📋 Parecer técnico da vistoria</h2><div class="par"><div class="sf"><small>Situação final do ponto</small><span class="pill big ${cls[1]}">${cls[0]}</span></div><div><b>Justificativa</b><p>${esc(o.just||'—')}</p>${o.rest?.length?`<b>Restrições e recomendações</b><ul>${o.rest.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}</div></div></div></div>
  <div class="ev"><b>📷 Evidências:</b> ${v.np||0} foto(s) do ponto${ph.length>1?ph.slice(1).map(t=>`<img src="${t}" alt="Foto">`).join(''):''}${vl}</div>${foot}</section>`;}
 function sstDocHtml(title,pages,col,fonts){col=col||pubCfg().color||'#0f3b5f';fonts=fonts??PUB_FONTS;
  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>${fonts}<style>
@@ -389,12 +389,12 @@ table{width:100%;border-collapse:collapse}.kv th,.kv td{border-bottom:1px solid 
 .mxw{display:grid;grid-template-columns:1.15fr 1fr;gap:6px;padding:6px}.mx td,.mx th{border:1px solid #fff;padding:2px;text-align:center;font-size:9.5px}.mx td{height:17px;font:800 13px Arial}.mx .pl{text-align:left;white-space:nowrap}.mx .ax{width:14px;padding:0;background:none}.mx .ax span{display:block;writing-mode:vertical-rl;transform:rotate(180deg);font-weight:700}
 .m1{background:#86efac}.m2{background:#fde047}.m3{background:#fb923c}.m4{background:#ef4444;color:#fff}.res .hd{background:${col};color:#fff;text-align:left}
 .pill{display:inline-block;border-radius:6px;padding:1px 8px;font-weight:700}.pill.ok{background:#dcfce7;color:#14532d}.pill.warn{background:#fde68a;color:#78350f}.pill.bad{background:#fecaca;color:#7f1d1d}.pill.big{font-size:15px;padding:8px 14px;margin-top:4px;border-radius:10px}
-.par{display:grid;grid-template-columns:34% 1fr;gap:8px;padding:6px 8px}.par p{margin:2px 0 6px}.par ul{margin:2px 0;padding-left:16px}
+.par{padding:6px 8px}.par .sf{display:flex;align-items:center;gap:10px;border-bottom:1px solid #e3e8ee;padding-bottom:5px;margin-bottom:5px}.par .sf .pill{margin:0}.r2.stack{grid-template-columns:1fr}.tb td,.kv td,li,p,.obs{overflow-wrap:anywhere}.box h2{border-radius:7px 7px 0 0}.par p{margin:2px 0 6px}.par ul{margin:2px 0;padding-left:16px}
 .ev{display:flex;align-items:center;gap:6px;flex-wrap:wrap;border:1px solid #d6dde6;border-radius:8px;padding:4px 8px}.ev img{height:46px;border-radius:5px}.ev .vl{margin-left:auto;color:#55616e}
 .pend{border:2px dashed #d97706;border-radius:10px;background:#fffbeb;padding:16px;font-size:14px;flex:1}.pend b{font-size:18px;color:#b45309}
 footer{margin-top:auto;border-top:1px solid #d7dde4;padding-top:3px;font-size:9.5px;color:#55616e}
 .pr{position:fixed;right:14px;top:14px;font:600 14px Arial;padding:10px 14px;border:0;border-radius:10px;background:${col};color:#fff;cursor:pointer}
-@media print{body{background:#fff}.pg{margin:0;box-shadow:none;width:auto;min-height:0;height:194mm}.pr{display:none}}@page{size:A4 landscape;margin:8mm}
+@media print{body{background:#fff}.pr{display:none}.pg{display:block;width:auto;min-height:0;height:auto;margin:0;padding:0;box-shadow:none;break-after:page;page-break-after:always}.pg:last-of-type{break-after:auto;page-break-after:auto}.pg>*+*{margin-top:5px}.box{overflow:visible}footer{margin-top:6px}header,.r1,.mxw,.ev,footer,.tb tr,.par li{break-inside:avoid;page-break-inside:avoid}.box h2,.par b{break-after:avoid;page-break-after:avoid}}@page{size:A4 landscape;margin:7mm}
 </style></head><body><button class="pr" onclick="print()">🖨 Imprimir / PDF</button>${pages.join('')}</body></html>`;}
 /* ---------- vistoria de segurança do ponto (2.6) ---------- */
 let FORM=null;
