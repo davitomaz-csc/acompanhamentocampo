@@ -3,6 +3,7 @@
 <meta name="theme-color" content="#0f3b5f"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Estúdio Campo">
 <title>Estúdio de Rotas Campo · by Davi</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.css">
 <style>
 :root{--b:#0f3b5f;--a:#0e7490;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;--ink:#17212c;--mut:#5f6f80;--line:#e2e7ee;--soft:#f3f6f9;--ida:#2563eb;--volta:#14b8a6;color-scheme:light}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
@@ -60,6 +61,7 @@ textarea,input[type=text],input[type=search],input[type=date],input[type=time],i
 .toast div.warn{background:#7a3f02}.toast div.bad{background:#7f1414}.toast div.ok{background:#0f5a2b}
 .drop{border:2px dashed #b9c6d3;border-radius:16px;padding:22px 14px;text-align:center;color:var(--mut);margin:8px 0}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13.5px;margin:6px 0}.kv span{color:var(--mut)}
+.leaflet-gl-layer{z-index:0;pointer-events:none}
 .layerbtn{position:fixed;right:10px;top:calc(var(--hh,52px) + 10px);z-index:900;min-height:38px;padding:6px 10px;font-size:12.5px;background:#fff;box-shadow:0 1px 5px #0003}
 .gpsbtn{position:fixed;right:10px;top:calc(var(--hh,52px) + 54px);z-index:900;min-height:38px;padding:6px 10px;font-size:12.5px;background:#fff;box-shadow:0 1px 5px #0003}
 .gpsbtn.on{background:var(--a);color:#fff}
@@ -134,7 +136,7 @@ header .stpill.ok{background:#15803d}header .stpill.wait{background:#0e7490}head
  Modo B (acompanhamento individual de carro ou ônibus). GPS contínuo, paradas com raio de tolerância, embarques/desembarques,
  fechamento com métricas e arquivo para importar no computador. Vistoria de pontos: checklist, fotos e posição pelo GPS.
  Tudo fica guardado no próprio celular até ser enviado. */
-const APP='Estúdio de Rotas Campo 2.13.7 · by Davi';
+const APP='Estúdio de Rotas Campo 2.14.0 · by Davi';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=(p='i')=>p+Date.now().toString(36).slice(-6)+Math.random().toString(36).slice(2,6);
@@ -197,14 +199,39 @@ function routeProg(r){const list=r.stops.filter(s=>s.st!=='casa');const need=lis
 const pendingExport=()=>Object.values(RES).filter(x=>!x.sent).length;
 /* ---------- mapa ---------- */
 let MAP,LAY,MELAY,TRAIL,TILES={},TILE='ruas';
+const OSM_ATT='© colaboradores do <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+const esriT=(p,o={})=>L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/'+p+'/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,...o});
+/* mapa em imagem com reserva automática: 8 falhas → próximo (OSM Alemanha → OSM França → Esri) */
+function osmChain(){const g=L.layerGroup(),U=['https://tile.openstreetmap.de/{z}/{x}/{y}.png','https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png','https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'];let k=0;
+ const mk=()=>{let n=0;const t=L.tileLayer(U[k],{subdomains:'abc',maxZoom:20,maxNativeZoom:k?19:18,attribution:k<2?OSM_ATT:'Tiles © Esri'});t.on('tileerror',()=>{if(++n===8&&k<U.length-1){k++;g.clearLayers();g.addLayer(mk());}});return t;};g.addLayer(mk());return g;}
+let GL_OK=null;
+function canWebGL(){if(GL_OK!=null)return GL_OK;try{const c=document.createElement('canvas'),g=c.getContext('webgl2')||c.getContext('webgl');GL_OK=!!(window.WebGLRenderingContext&&g);g?.getExtension('WEBGL_lose_context')?.loseContext();}catch(e){GL_OK=false;}return GL_OK;}
+const glReady=()=>typeof L.maplibreGL==='function'&&typeof maplibregl!=='undefined'&&canWebGL();
+/* o maplibre-gl.js cria o worker por blob ao carregar: sem WebGL, Worker ou blob nem baixa (senão o erro dele sobe sem tratamento) */
+const ldJs=u=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=u;s.onload=res;s.onerror=rej;document.head.append(s);});
+let GL_LIB=null;
+function glLib(){return GL_LIB||(GL_LIB=(async()=>{if(glReady())return true;if(!canWebGL()||typeof Worker!=='function')return false;
+ try{URL.revokeObjectURL(URL.createObjectURL(new Blob([''],{type:'text/javascript'})));if(typeof maplibregl==='undefined')await ldJs('https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.js');if(typeof L.maplibreGL!=='function')await ldJs('https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.20/leaflet-maplibre-gl.js');}catch(e){return false;}return glReady();})());}
+/* começa no mapa em imagem e passa ao vetorial quando a biblioteca carrega; sem WebGL, sem a biblioteca (offline) ou estilo que não carrega em 12 s → fica/volta ao mapa em imagem */
+function vecLayer(fb){const g=L.layerGroup();g.vec=false;if(glReady()){vecOn(g,fb);return g;}
+ g.addLayer(fb);glLib().then(ok=>{if(ok&&g.hasLayer(fb)){g.removeLayer(fb);vecOn(g,fb);layerLbl();}});return g;}
+function vecOn(g,fb){
+ const v=L.maplibreGL({style:'https://tiles.openfreemap.org/styles/liberty',interactive:false,attribution:'© <a href="https://openfreemap.org">OpenFreeMap</a> · © OpenMapTiles · '+OSM_ATT});let t=0,ok=false,st=false;g.vec=true;
+ const fail=()=>{clearTimeout(t);if(ok||!g.hasLayer(v))return;g.removeLayer(v);g.addLayer(fb);g.vec=false;layerLbl();};
+ v.on('add',()=>{const m=v.getMaplibreMap();if(!m)return;clearTimeout(t);t=setTimeout(fail,12000);m.once('style.load',()=>{st=true;});m.once('load',()=>{ok=true;clearTimeout(t);});m.on('error',()=>{if(!st)fail();});});
+ v.on('remove',()=>clearTimeout(t));g.addLayer(v);return g;}
+/* botão rápido: Mapa → Satélite → OSM clássico (só quando o mapa é vetorial; senão Mapa ⇄ Satélite) */
+const TNEXT=()=>TILE==='ruas'?'sat':TILE==='sat'&&TILES.ruas?.vec?'osm':'ruas';
+function layerLbl(){const b=$('btnLayer');if(b)b.textContent={sat:'🛰 Satélite',osm:'🗺 OSM clássico',ruas:'🗺 Mapa'}[TNEXT()];}
+
 function initMap(){if(typeof L==='undefined'){$('map').innerHTML='<div class="note warn" style="margin:70px 14px">O mapa precisa de internet para carregar. A vistoria e o acompanhamento funcionam sem mapa.</div>';return;}
  MAP=L.map('map',{zoomControl:false,attributionControl:true}).setView([-17.22,-46.87],13);L.control.zoom({position:'bottomright'}).addTo(MAP);MAP.attributionControl.setPrefix('');
- TILES.ruas=L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:18,attribution:'© colaboradores do <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'});
- TILES.sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Imagens © Esri'});
- TILES.ruas.addTo(MAP);let te=0;TILES.ruas.on('tileerror',()=>{if(++te===8&&TILE==='ruas'){MAP.removeLayer(TILES.ruas);TILES.ruas=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Tiles © Esri'}).addTo(MAP);}});
+ /* 2.14.0: Mapa Vetorial (OpenFreeMap Liberty, MapLibre GL) → reserva em imagem OSM Alemanha → França → Esri; Satélite Clarity com ruas e nomes; OSM clássico */
+ TILES.ruas=vecLayer(osmChain());TILES.sat=L.layerGroup([L.tileLayer('https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Imagens © Esri Clarity'}),esriT('Reference/World_Transportation',{opacity:.85}),esriT('Reference/World_Boundaries_and_Places')]);
+ TILES.osm=osmChain();TILES.ruas.addTo(MAP);layerLbl();
  LAY=L.layerGroup().addTo(MAP);TRAIL=L.layerGroup().addTo(MAP);MELAY=L.layerGroup().addTo(MAP);MAP.on('click',()=>{if($('sheet').classList.contains('full'))$('sheet').classList.remove('full');});
  MAP.on('dragstart',()=>{if(AC&&AC.status==='run'&&AC.follow){AC.follow=false;navSet(false);runBar();}});}
-function toggleTiles(){if(!MAP)return;MAP.removeLayer(TILES[TILE]);TILE=TILE==='ruas'?'sat':'ruas';TILES[TILE].addTo(MAP);$('btnLayer').textContent=TILE==='ruas'?'🛰 Satélite':'🗺 Ruas';}
+function toggleTiles(){if(!MAP)return;MAP.removeLayer(TILES[TILE]);TILE=TNEXT();TILES[TILE].addTo(MAP);layerLbl();}
 function drawRoute(pk,r,sel,run){if(!MAP)return;LAY.clearLayers();const b=L.latLngBounds([]);
  /* 2.5: itinerário ocioso (garagem → início e fim → garagem), tracejado cinza-escuro como na ferramenta */
  for(const x of r.idle||[]){const gi=dec(x.line);if(gi.length<2)continue;L.polyline(gi,{color:'#fff',weight:7,opacity:.8,interactive:false}).addTo(LAY);L.polyline(gi,{color:'#262b33',weight:4,dashArray:'9 7',opacity:.9}).bindTooltip('Ocioso '+(x.k==='idleOut'?'de saída (garagem → início)':'de volta (fim → garagem)')+(x.km!=null?' · '+String(x.km).replace('.',',')+' km':'')).addTo(LAY);gi.forEach(c=>b.extend(c));}
@@ -273,6 +300,8 @@ function routeView(){const pk=pkgOf(VIEW.pk);if(!pk)return go({v:'home'});if(VIE
  const r=routeOf(pk,VIEW.r);if(!r)return go({v:'home'});setHead(r.name,r.dir+(r.client?' · '+r.client:''));drawRoute(pk,r);const pr=routeProg(r);
  $('sheet').innerHTML=`<div class="grab" onclick="sheetSize()"></div><div class="row"><h2 class="grow" style="margin:0">${esc(r.name)}</h2><span class="chip">${esc(r.dir)}</span></div><p class="small mut">${r.stops.length} ponto(s)${pr.need?' · '+(pr.need-pr.needDone)+' a vistoriar':''}${(r.idle||[]).length?' · ocioso (tracejado) '+r.idle.map(x=>(x.k==='idleOut'?'saída':'volta')+(x.km!=null?' '+String(x.km).replace('.',',')+' km':'')).join(' / '):''} · toque no ponto para ver, navegar ou vistoriar.</p><div id="gpsInfo" class="small">${gpsInfoHtml()}</div><div class="btns one"><button onclick="sstRel('${pk.id}','${r.id}')">📄 Relatório de segurança da linha (ver / exportar)</button></div>
  ${r.start?`<div class="card" style="cursor:default"><span class="num" style="background:#0b1d2e">O</span><div class="grow"><b>${esc(r.start.name)}</b><small>Origem</small></div></div>`:''}${r.stops.map((s,i)=>`<div class="card" onclick="go({v:'point',pk:'${pk.id}',r:'${r.id}',i:${i}})"><span class="num ${stOf(s)}">${stOf(s)==='feito'?'✓':s.n||i+1}</span><div class="grow" style="min-width:0"><b>${esc(s.name)}</b><small>${esc([s.ref,s.bairro].filter(Boolean).join(' · '))}${s.pax?' · '+s.pax+' pass.':''}</small>${resOf(s)?`<span class="chip ${resLbl(resOf(s))[1]}">${resOf(s).sst?'🦺 ':''}${resLbl(resOf(s))[0]} · ${fdate(resOf(s).at)}</span>`:sysOf(pk,s)?`<span class="chip ${clsOf(sysOf(pk,s))[1]}">🦺 ${clsOf(sysOf(pk,s))[0]} · ${fdate(sysOf(pk,s).at)}</span>`:needs(s)?'<span class="chip warn">a vistoriar</span>':''}</div><div class="tm">${esc(s.t||'')}</div></div>`).join('')}${r.end?`<div class="card" style="cursor:default"><span class="num" style="background:#0b1d2e">D</span><div class="grow"><b>${esc(r.end.name)}</b><small>Destino</small></div></div>`:''}`;}
+/* 2.14.0: só a coordenada do ponto (sem nome nem dado de pessoa); abre o Google Maps, sem chave nem cota */
+function svUrl(s){return 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+(+s.lat).toFixed(6)+','+(+s.lon).toFixed(6);}
 function navUrl(s,mode){return 'https://www.google.com/maps/dir/?api=1&destination='+s.lat.toFixed(6)+','+s.lon.toFixed(6)+'&travelmode='+(mode||'driving');}
 function pointView(){const pk=pkgOf(VIEW.pk),s=curStop();if(!pk||!s)return go({v:'home'});const r=VIEW.r==='§avulsos'?null:routeOf(pk,VIEW.r);
  if(r)drawRoute(pk,r,VIEW.i);else if(VIEW.r==='§avulsos')drawPoints(pk,pk.points,VIEW.i);else if(MAP){LAY.clearLayers();L.marker([s.lat,s.lon],{icon:L.divIcon({className:'',html:'<div class="mk proposto sel">+</div>',iconSize:[28,28],iconAnchor:[14,14]})}).addTo(LAY);MAP.setView([s.lat,s.lon],18);}
@@ -282,7 +311,7 @@ function pointView(){const pk=pkgOf(VIEW.pk),s=curStop();if(!pk||!s)return go({v
  <div id="gpsInfo" class="small">${gpsInfoHtml()}</div>
  ${x?`<div class="note ${resLbl(x)[1]}"><b>${resLbl(x)[0]}</b> · ${new Date(x.at).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}${x.notes?'<br>'+esc(x.notes):''}${x.photos?.length?'<br>'+x.photos.length+' foto(s)':''}${x.pos?'<br>Posição corrigida pelo GPS (±'+Math.round(x.pos.acc||0)+' m)':''}${x.sent?'<br><span class="small">enviado</span>':''}</div>`:sysOf(pk,s)?sysNote(sysOf(pk,s)):''}
  ${s.st==='casa'?'<p class="small mut">Parada porta a porta (endereço de passageiro) — não precisa de vistoria.</p>':`<div class="btns one"><button class="p" onclick="go({...VIEW,v:'form'})">🦺 ${x?'Editar a vistoria de segurança':sysOf(pk,s)?'Nova vistoria de segurança (substitui a atual)':'Vistoria de segurança deste ponto'}</button></div>`}
- <div class="btns"><a href="${navUrl(s,'driving')}" target="_blank" rel="noopener" style="text-decoration:none"><button style="width:100%">🚌 Ir de carro</button></a><a href="${navUrl(s,'walking')}" target="_blank" rel="noopener" style="text-decoration:none"><button style="width:100%">🚶 Ir a pé</button></a></div>
+ <div class="btns"><a href="${navUrl(s,'driving')}" target="_blank" rel="noopener" style="text-decoration:none"><button style="width:100%">🚌 Ir de carro</button></a><a href="${navUrl(s,'walking')}" target="_blank" rel="noopener" style="text-decoration:none"><button style="width:100%">🚶 Ir a pé</button></a><a href="${svUrl(s)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;grid-column:1/-1"><button style="width:100%">🧭 Street View</button></a></div>
  ${r||VIEW.r==='§avulsos'?`<div class="btns"><button onclick="step(-1)" ${VIEW.i>0?'':'disabled'}>← Anterior</button><button onclick="step(1)" ${VIEW.i<list.length-1?'':'disabled'}>Próximo →</button></div>`:''}`;focusOn(s);}
 function step(d){go({...VIEW,i:VIEW.i+d});}
 /* no celular o painel cobre a parte de baixo do mapa: centraliza o ponto na parte visível */
@@ -543,9 +572,20 @@ async function preRoute(){const s0=acRoute(AC)?.stops[0];if(!AC||!s0)return;
  if(!rt){toast('Não deu para gerar a rota agora (sem internet ou serviço fora do ar). Siga a linha roxa ou use o Google Maps.','warn',8000);return;}
  AC.preRoute={...rt,at:new Date().toISOString()};AC.log.push({at:AC.preRoute.at,t:'rota até o Ponto 1 ('+rt.src+', '+rt.km.toFixed(1)+' km)'});saveAll();drawDone();runBar();hud();
  if(MAP&&!AC.follow&&PREG.g.length>1)MAP.fitBounds(L.latLngBounds(PREG.g).pad(.15));toast('🧭 Rota até o Ponto 1: '+fmtM(rt.km*1000)+', cerca de '+rt.min+' min. Siga a linha roxa.','ok',7000);}
+/* 2.14.0: cada tentativa com 8 s (tfetch); depois do Valhalla e do OSRM, com login Google e perfil de Planejamento, a base comercial do Estúdio (@37 rota-buscar: HERE → TomTom, 1 consulta da cota) */
 async function routeTo(a,b){const A={lat:+a.lat,lon:+a.lon},B={lat:+b.lat,lon:+b.lon};
- try{const r=await fetch('https://valhalla1.openstreetmap.de/route',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({locations:[A,B],costing:'auto',directions_options:{units:'kilometers',language:'pt-BR'}})});const d=await r.json(),lg=d.trip?.legs?.[0];if(lg?.shape)return{line:lg.shape,km:+d.trip.summary.length,min:Math.max(1,Math.round(d.trip.summary.time/60)),src:'Valhalla'};}catch(e){}
- try{const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${A.lon},${A.lat};${B.lon},${B.lat}?overview=full&geometries=polyline6`);const d=await r.json(),R=d.routes?.[0];if(R?.geometry)return{line:R.geometry,km:R.distance/1000,min:Math.max(1,Math.round(R.duration/60)),src:'OSRM'};}catch(e){}return null;}
+ try{const r=await tfetch('https://valhalla1.openstreetmap.de/route',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({locations:[A,B],costing:'auto',directions_options:{units:'kilometers',language:'pt-BR'}})},8000);const d=await r.json(),lg=d.trip?.legs?.[0];if(lg?.shape)return{line:lg.shape,km:+d.trip.summary.length,min:Math.max(1,Math.round(d.trip.summary.time/60)),src:'Valhalla'};}catch(e){}
+ try{const r=await tfetch(`https://router.project-osrm.org/route/v1/driving/${A.lon},${A.lat};${B.lon},${B.lat}?overview=full&geometries=polyline6`,{},8000);const d=await r.json(),R=d.routes?.[0];if(R?.geometry)return{line:R.geometry,km:R.distance/1000,min:Math.max(1,Math.round(R.duration/60)),src:'OSRM'};}catch(e){}
+ if(CONN&&GAUTH.g&&GAUTH.perm?.plan)for(const p of['here','tomtom'])try{const j=await tfetch(CONN.url,{method:'POST',body:JSON.stringify({t:CONN.key,g:GAUTH.g,acao:'rota-buscar',prov:p,locs:[{lat:+A.lat.toFixed(6),lon:+A.lon.toFixed(6),type:'break'},{lat:+B.lat.toFixed(6),lon:+B.lon.toFixed(6),type:'break'}]})},8000).then(r=>r.json());
+  const g=j?.ok&&!j.skip&&j.legs?.[0];if(!g)continue;const pts=g.enc==='flex'?flexDec(g.shape):(g.pts||[]).map(c=>[+c[0],+c[1]]);if(pts.length>1)return{line:enc6(pts),km:+g.km||0,min:Math.max(1,Math.round(+g.min||0)),src:p==='here'?'HERE':'TomTom'};}catch(e){}
+ return null;}
+/* polyline6 (mesmo formato do Valhalla/OSRM, lido por dec()) */
+function enc6(pts){let o='',pa=0,po=0;const e=v=>{v=v<0?~(v<<1):v<<1;let r='';while(v>=32){r+=String.fromCharCode((32|(v&31))+63);v>>=5;}return r+String.fromCharCode(v+63);};for(const[la,lo]of pts){const a=Math.round(la*1e6),b=Math.round(lo*1e6);o+=e(a-pa)+e(b-po);pa=a;po=b;}return o;}
+/* HERE Flexible Polyline (igual ao decodeFlexPoly do Estúdio; 3ª dimensão pulada) */
+function flexDec(enc){const A='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_',s=String(enc||'');let i=0;
+ const uv=()=>{let r=0,m=1,c;do{if(i>=s.length)throw new Error('polilinha truncada');c=A.indexOf(s[i++]);if(c<0)throw new Error('caractere inválido');r+=(c&31)*m;m*=32;}while(c&32);return r;};
+ const sv=()=>{const v=uv();return v%2?-(v+1)/2:v/2;};if(uv()!==1)throw new Error('versão não suportada');const h=uv(),f=10**(h&15),d3=(h>>4)&7,out=[];let la=0,lo=0;
+ while(i<s.length){la+=sv();lo+=sv();if(d3)sv();out.push([la/f,lo/f]);}return out;}
 /* carro: avisa quando o veículo passou de um ponto sem registrar */
 function passCheck(p){const r=acRoute(AC);if(!r)return;const v=visited();AC.warned=AC.warned||[];const L=r.stops.map((s,i)=>i).filter(i=>!v.has(i)&&!AC.warned.includes(i)&&STOPIDX[i]!=null&&STOPIDX[i]<(AC.pi||0)&&dm(p,r.stops[i])>Math.max(AC.cfg.tol*2,100));if(!L.length)return;AC.warned.push(...L);
  toast('⚠ '+(L.length>1?'Os pontos Nº '+L.map(i=>r.stops[i].n||i+1).join(', ')+' ficaram':'O ponto Nº '+(r.stops[L[0]].n||L[0]+1)+' ('+r.stops[L[0]].name+') ficou')+' sem registro. Na vistoria de carro todos os pontos precisam de check.','warn',9000);navigator.vibrate?.([200,100,200]);}
