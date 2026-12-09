@@ -136,7 +136,7 @@ header .stpill.ok{background:#15803d}header .stpill.wait{background:#0e7490}head
  Modo B (acompanhamento individual de carro ou ônibus). GPS contínuo, paradas com raio de tolerância, embarques/desembarques,
  fechamento com métricas e arquivo para importar no computador. Vistoria de pontos: checklist, fotos e posição pelo GPS.
  Tudo fica guardado no próprio celular até ser enviado. */
-const APP='Estúdio de Rotas Campo 2.14.0 · by Davi';
+const APP='Estúdio de Rotas Campo 2.14.1 · by Davi';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=(p='i')=>p+Date.now().toString(36).slice(-6)+Math.random().toString(36).slice(2,6);
@@ -363,7 +363,7 @@ const fdate=x=>x?new Date(x).toLocaleDateString('pt-BR'):'';
 const SST_FONTS='<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">';
 const sysOf=(pk,s)=>(s?.pid&&pk?.vis?.[s.pid])||null;
 const clsOf=x=>SST_CLS[x?.sst?.cls]||SST_CLS.nao_avaliado;
-const verTxt=x=>{const l=(x.ver||[]).slice(-1)[0];return l?'v'+l.v+' por '+(l.by||'—')+' em '+fdate(l.at):'por '+(x.by||'—')+' em '+fdate(x.at);};
+const verTxt=x=>{const l=(x.ver||[]).slice(-1)[0];return l?'v'+l.v+' por '+sstWho(l.by,l.mat)+' em '+fdate(l.at):'por '+sstWho(x.by,x.mat)+' em '+fdate(x.at);};
 /* vistoria que uma nova substituiria: a do sistema ou uma já enviada deste celular (rascunho não enviado é só editado) */
 function sstPrev(pk,s){const lo=resOf(s);if(lo&&!lo.sent)return null;return[lo,sysOf(pk,s)].filter(x=>x?.sst).sort((a,b)=>String(b.at).localeCompare(a.at))[0]||null;}
 const sysNote=y=>`<div class="note ${clsOf(y)[1]}"><b>🦺 Vistoria no sistema: ${clsOf(y)[0]}</b>${y.sst?.nivel?' · risco '+esc(y.sst.nivel):''}<br>${esc(verTxt(y))}</div>`;
@@ -389,15 +389,19 @@ async function sstRel1(pkId,rid){const pk=pkgOf(pkId),r=pk&&routeOf(pk,rid);if(!
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);toast('Relatório salvo em Downloads.','ok');}}
 /* uma página A4 deitada por ponto, no formato do modelo do cliente. Só recebe dados — a MESMA função está no app de campo (mantenha iguais).
    d = {client,line,name,dir,n,tot,label,code,lat,lon,v:{at,by,mat,sst,ver,np}|null,ph:[dataURL],logo,flogo,company} */
+/* 3.7.0: avaliador sem repetir a matrícula (nome vazio ou igual à matrícula → só 'mat. X'). IGUAL no app de campo. */
+function sstWk(x){return String(x||'').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'');}
+function sstWho(by,mat,sep){const b=String(by||'').trim(),m=String(mat||'').trim();if(!b&&!m)return '—';if(!m)return b;if(!b||sstWk(b)===sstWk(m))return 'mat. '+m;if(sstWk(b).indexOf(sstWk(m))>=0)return b;return sep===' · '?b+' · mat. '+m:b+' (mat. '+m+')';}
+function sstBy(by,mat){const b=String(by||'').trim();return b&&sstWk(b)===sstWk(mat)?'':b;}
 function sstPageHtml(d){const v=d.v,o=v?.sst,line=d.line,cb=on=>`<i class="chkbox${on?' on':''}"></i>`;
  const head=`<header>${d.logo?`<img src="${d.logo}" alt="">`:''}<div class="t"><h1>Vistoria de segurança do ponto de embarque</h1><small>${esc(d.client||'')} · Linha ${esc(line)} · ${esc(d.dir)} · ponto ${d.n} de ${d.tot}</small></div>${d.flogo?`<img src="${d.flogo}" alt="">`:''}</header>`;
- const ident=`<table class="kv"><tr><th>Rota</th><td>${esc(line)}${d.name&&d.name!==line?' — '+esc(d.name):''}</td></tr><tr><th>Identificação</th><td>${esc(d.label)}</td></tr><tr><th>Código</th><td>${esc(d.code||'—')} · ponto ${d.n}</td></tr><tr><th>Sentido</th><td>${esc(d.dir)}</td></tr><tr><th>Coordenadas</th><td>${(+d.lat).toFixed(6)}, ${(+d.lon).toFixed(6)}</td></tr><tr><th>Data da vistoria</th><td>${v?fdate(v.at):'—'}</td></tr><tr><th>Avaliador</th><td>${v?esc(v.by||'')+(v.mat?' · mat. '+esc(v.mat):''):'—'}</td></tr></table>`;
+ const ident=`<table class="kv"><tr><th>Rota</th><td>${esc(line)}${d.name&&d.name!==line?' — '+esc(d.name):''}</td></tr><tr><th>Identificação</th><td>${esc(d.label)}</td></tr><tr><th>Código</th><td>${esc(d.code||'—')} · ponto ${d.n}</td></tr><tr><th>Sentido</th><td>${esc(d.dir)}</td></tr><tr><th>Coordenadas</th><td>${(+d.lat).toFixed(6)}, ${(+d.lon).toFixed(6)}</td></tr><tr><th>Data da vistoria</th><td>${v?fdate(v.at):'—'}</td></tr><tr><th>Avaliador</th><td>${v?esc(sstWho(v.by,v.mat,' · ')):'—'}</td></tr></table>`;
  const foot=`<footer>${esc(d.company||'')} · relatório gerado em ${new Date().toLocaleDateString('pt-BR')} · Estúdio de Rotas</footer>`;
  if(!o)return `<section class="pg">${head}<div class="r1 rp"><div class="ph none">Sem foto</div><div class="box"><h2>Identificação do ponto</h2>${ident}</div></div><div class="pend"><b>VISTORIA PENDENTE</b><p>Este ponto ainda não tem vistoria de segurança lançada. Faça a vistoria pelo app de campo (Vistoriar pontos) ou pelo Estúdio de Rotas (Acompanhamentos → Segurança).</p></div><div class="footwrap">${foot}</div></section>`;
  const cls=SST_CLS[o.cls]||SST_CLS.nao_avaliado,mxc={Baixo:1,'Médio':2,Alto:3,'Muito alto':4},nc=o.nivel?mxc[o.nivel]:0,ph=d.ph||[],asp=o.asp||[],med=o.med||[];
  const mx=`<table class="mx"><tr><td class="ax" rowspan="7"><span>Probabilidade</span></td><td></td><th colspan="5">Severidade (consequência)</th></tr><tr><td></td>${SST_S.map((l,i)=>`<th>${i+1}<br><small>${l}</small></th>`).join('')}</tr>${[5,4,3,2,1].map(pp=>`<tr><th class="pl">${pp} ${SST_P[pp-1]}</th>${[1,2,3,4,5].map(ss=>`<td class="m${mxc[sstNivel(pp,ss)]}">${o.prob===pp&&o.sev===ss?'X':''}</td>`).join('')}</tr>`).join('')}</table>`;
  const res=`<table class="kv res"><tr><th colspan="2" class="hd">Resultado da avaliação</th></tr><tr><th>Probabilidade</th><td>${o.prob?o.prob+' – '+SST_P[o.prob-1]:'—'}</td></tr><tr><th>Severidade</th><td>${o.sev?o.sev+' – '+SST_S[o.sev-1]:'—'}</td></tr><tr><th>Consequência</th><td>${esc(o.consq||'—')}</td></tr><tr><th>Nível de risco</th><td><span class="pill m${nc}">${esc(o.nivel||'—')}</span></td></tr><tr><th>Classificação</th><td><span class="pill ${cls[1]}">${cls[0]}</span></td></tr></table>`;
- const vl=(v.ver||[]).length?`<span class="vl"><b>VERSÕES:</b> ${v.ver.map(x=>`v${x.v} realizada por ${esc(x.by||'—')}${x.mat?' (mat. '+esc(x.mat)+')':''} em ${fdate(x.at)}`).join(' · ')}</span>`:'';
+ const vl=(v.ver||[]).length?`<span class="vl"><b>VERSÕES:</b> ${v.ver.map(x=>`v${x.v} realizada por ${esc(sstWho(x.by,x.mat))} em ${fdate(x.at)}`).join(' · ')}</span>`:'';
  const medBox=med.length?`<div class="box w31"><h2>Medidas de controle</h2><table class="tb"><tr><th>Medida / orientação</th><th class="tp">Tipo</th></tr>${med.map(m=>`<tr><td>${cb(1)}${esc(m.t)}</td><td class="tp">${esc(m.tipo||'')}</td></tr>`).join('')}</table></div>`:'';
  const parBox=`<div class="box ${med.length?'w69':'w100'}"><h2><span>Parecer técnico da vistoria</span><span class="sfin">Situação final: <span class="pill sm ${cls[1]}">${cls[0]}</span></span></h2><div class="par"><b>Justificativa</b><p>${esc(o.just||'—')}</p>${o.rest?.length?`<b>Restrições e recomendações</b><ul>${o.rest.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}</div></div>`;
  return `<section class="pg">${head}
@@ -491,9 +495,9 @@ async function saveForm(){const pk=pkgOf(VIEW.pk),s=curStop();if(!s)return;const
   med:[...SST_MED.filter(m=>F.med.has(m[0])).map(([t,tipo])=>({t,tipo})),...F.medX],just:F.just.trim(),rest:F.rest.split('\n').map(x=>x.trim()).filter(Boolean),rota:r?{code:r.code||'',name:r.name||'',dir:r.dir||'',client:r.client||''}:null,ponto:{n:s.n||null,ref:s.ref||'',bairro:s.bairro||''}};
  const old=resOf(s),pv=sstPrev(pk,s),now=new Date().toISOString();
  if(pv&&!await modal(`<h3>Substituir a vistoria?</h3><p>Este ponto já tem vistoria de segurança: <b>${esc(clsOf(pv)[0])}</b> · ${esc(verTxt(pv))}.</p><p class="small mut">A nova vistoria passa a valer; a anterior fica registrada no histórico do relatório.</p>`,[{t:'Substituir',c:'p',v:true},{t:'Cancelar',v:false}])){toast('Vistoria não salva — a anterior continua valendo.','warn');return;}
- const base=pv?(pv.ver?.length?pv.ver:[{v:1,by:pv.by||'',mat:pv.mat||'',at:pv.at}]):old?.ver?.length?old.ver.slice(0,-1):[],ver=[...base,{v:base.length+1,by:ME||'campo',mat:MAT||'',at:now}];
+ const base=pv?(pv.ver?.length?pv.ver:[{v:1,by:pv.by||'',mat:pv.mat||'',at:pv.at}]):old?.ver?.length?old.ver.slice(0,-1):[],ver=[...base,{v:base.length+1,by:MAT?sstBy(ME,MAT):ME||'campo',mat:MAT||'',at:now}];
  const KI=F.keepIdx&&pv?F.keepIdx:null,KP=KI&&KI.every((x,i)=>x===i)?KI.length:0;
- const it={id:pv?uid('vi'):old?.id||uid('vi'),key:stopKey(s),pid:s.pid||'',name:s.name,lat:s.lat,lon:s.lon,result:F.cls==='adequado'?'aprovado':F.cls==='nao_recomendado'?'reprovado':'ressalva',checks,notes:sst.obs,photos:F.photos,pos:F.usePos?F.pos:null,at:now,by:ME||'campo',mat:MAT||'',ver,subst:pv?.id||'',keepPh:KP,...(KI?{keepIdx:KI}:{}),route:VIEW.r,pkg:pk.id,novo:!!s.novo,sst};
+ const it={id:pv?uid('vi'):old?.id||uid('vi'),key:stopKey(s),pid:s.pid||'',name:s.name,lat:s.lat,lon:s.lon,result:F.cls==='adequado'?'aprovado':F.cls==='nao_recomendado'?'reprovado':'ressalva',checks,notes:sst.obs,photos:F.photos,pos:F.usePos?F.pos:null,at:now,by:MAT?sstBy(ME,MAT):ME||'campo',mat:MAT||'',ver,subst:pv?.id||'',keepPh:KP,...(KI?{keepIdx:KI}:{}),route:VIEW.r,pkg:pk.id,novo:!!s.novo,sst};
  RES[it.key]=it;if(s.novo&&VIEW.r==='§novos'){pk.novos=pk.novos||[];if(!pk.novos.some(n=>n.key===s.key))pk.novos.push(s);}FORM=null;await saveAll();toast('✓ Vistoria de segurança salva'+(CONN?' e enviada ao Estúdio de Rotas':' no celular')+': '+SST_CLS[sst.cls][0]+'.','ok');if(CONN)vistSend([it.key]);
  if(VIEW.r==='§novos')return go({v:'vist'});const list=VIEW.r==='§avulsos'?pk.points:routeOf(pk,VIEW.r).stops;const nx=list.findIndex((x,i)=>i>VIEW.i&&needs(x)&&!resOf(x));go(nx>=0?{...VIEW,v:'point',i:nx}:{...VIEW,v:'point'});}
 /* novo ponto proposto em campo */
