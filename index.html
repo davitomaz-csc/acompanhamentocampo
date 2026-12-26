@@ -105,6 +105,9 @@ details.help{background:#eef6fb;border-radius:12px;padding:8px 12px;margin:8px 0
 @media(prefers-reduced-motion:reduce){#sheet,.mbox{animation:none}.hud,.pill{transition:none}}
 @media(min-width:900px){#sheet{top:var(--hh,52px);bottom:0;right:auto;width:420px;max-height:none!important;border-radius:0;overflow:auto}#map{left:420px}.grab{display:none}.toast{left:calc(50% + 210px)}.hud,.banner{left:420px}.runbar{left:auto;width:420px;right:0}}
 .ovl{position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.88);display:grid;place-items:center;padding:16px}.obox{background:#fff;color:var(--ink);width:min(440px,100%);border-radius:16px;padding:20px;max-height:92vh;overflow:auto;box-shadow:0 20px 60px #0008}.obox h2{font-size:19px;margin:0 0 8px}.obox label{display:block;margin:10px 0}.obox label span{display:block;font-size:12.5px;color:var(--mut);margin-bottom:4px}.obox input{width:100%;padding:11px 12px;border:1px solid #c9d3df;border-radius:10px;font-size:16px}
+/* 2.15.0 — voz e ditado */
+#btnVoz[aria-pressed=true]{background:#15803d}.vsel label{display:flex;gap:10px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 6px;font-size:14.5px;min-height:48px}.vsel label.on{border-color:var(--a);background:#e6f4f7}.vsel input{width:22px;height:22px;flex-shrink:0}.vsel small{display:block;color:var(--mut);font-size:12px;overflow-wrap:anywhere}
+.vrg{display:grid;grid-template-columns:92px 1fr 48px;gap:10px;align-items:center;margin:10px 0;font-weight:600;font-size:14.5px}.vrg input{width:100%;min-height:40px;accent-color:var(--a)}.vrg output{text-align:right;font-variant-numeric:tabular-nums}.dit{margin-top:6px}.dit.on{background:var(--bad);color:#fff}
 #dnav{display:none}header .sp{display:none}
 header .stpill{border-radius:999px;min-height:34px;padding:5px 12px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:5px;color:#fff;white-space:nowrap}.stpill .sl{display:none}
 header .stpill.ok{background:#15803d}header .stpill.wait{background:#0e7490}header .stpill.run{background:#b45309}header .stpill.bad{background:#b91c1c;animation:stp 1.4s ease-out 3}
@@ -119,7 +122,7 @@ header .stpill.ok{background:#15803d}header .stpill.wait{background:#0e7490}head
  #dnav{display:flex;gap:2px;align-items:center;margin-left:12px}#dnav button{background:transparent;color:#c7dcec;min-height:36px;padding:6px 14px;border-radius:9px;font-size:14px;font-weight:600}#dnav button:hover{background:#ffffff14;color:#fff}#dnav button[aria-current=page]{background:#ffffff26;color:#fff}
  #sheet h2{font-size:18px}.card{padding:12px 16px}.card b{font-size:15px}.card:hover{border-color:#b9c7d6}.note{font-size:14px}}
 </style></head><body>
-<header><button id="btnBack" hidden aria-label="Voltar">←</button><h1 id="hTitle">Estúdio de Rotas Campo</h1><nav id="dnav" aria-label="Seções"><button data-go="home" onclick="go({v:'home'})">Início</button><button data-go="vist" onclick="go({v:'vist'})">Vistoriar pontos</button><button data-go="envios" onclick="go({v:'envios'})">Envios</button></nav><span class="sp"></span><button id="btnSt" class="stpill" hidden onclick="go({v:'envios'})"></button><button onclick="document.getElementById('file').click()" title="Abrir pacote" aria-label="Abrir pacote">📂</button></header>
+<header><button id="btnBack" hidden aria-label="Voltar">←</button><h1 id="hTitle">Estúdio de Rotas Campo</h1><nav id="dnav" aria-label="Seções"><button data-go="home" onclick="go({v:'home'})">Início</button><button data-go="vist" onclick="go({v:'vist'})">Vistoriar pontos</button><button data-go="envios" onclick="go({v:'envios'})">Envios</button></nav><span class="sp"></span><button id="btnSt" class="stpill" hidden onclick="go({v:'envios'})"></button><button id="btnVoz" onclick="vozSet()" aria-pressed="false" title="Ligar a voz do acompanhamento" aria-label="Voz do acompanhamento">🔇</button><button onclick="document.getElementById('file').click()" title="Abrir pacote" aria-label="Abrir pacote">📂</button></header>
 <div id="map"></div>
 <button id="btnLayer" class="layerbtn">🛰 Satélite</button><button id="btnGps" class="gpsbtn">📍 GPS</button>
 <div id="hud" class="hud" hidden></div><div id="banner" class="banner" hidden></div>
@@ -136,7 +139,7 @@ header .stpill.ok{background:#15803d}header .stpill.wait{background:#0e7490}head
  Modo B (acompanhamento individual de carro ou ônibus). GPS contínuo, paradas com raio de tolerância, embarques/desembarques,
  fechamento com métricas e arquivo para importar no computador. Vistoria de pontos: checklist, fotos e posição pelo GPS.
  Tudo fica guardado no próprio celular até ser enviado. */
-const APP='Estúdio de Rotas Campo 2.14.2 · by Davi';
+const APP='Estúdio de Rotas Campo 2.15.0 · by Davi';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=(p='i')=>p+Date.now().toString(36).slice(-6)+Math.random().toString(36).slice(2,6);
@@ -255,12 +258,133 @@ function gpsInfoHtml(){const t=VIEW.v==='point'?curStop():null;if(!GPS)return GP
 const brg=(a,b)=>{const t=Math.PI/180,y=Math.sin((b.lon-a.lon)*t)*Math.cos(b.lat*t),x=Math.cos(a.lat*t)*Math.sin(b.lat*t)-Math.sin(a.lat*t)*Math.cos(b.lat*t)*Math.cos((b.lon-a.lon)*t);return(Math.atan2(y,x)/t+360)%360;};
 /* distância (m) de um ponto até o traçado planejado (projeção plana local; suficiente na escala da cidade) */
 function distLine(p,g){if(!g||g.length<2)return Infinity;const k=Math.cos(p.lat*Math.PI/180)*111320,K=110540;let best=Infinity;for(let i=1;i<g.length;i++){const ax=(g[i-1][1]-p.lon)*k,ay=(g[i-1][0]-p.lat)*K,bx=(g[i][1]-p.lon)*k,by=(g[i][0]-p.lat)*K,dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy;let t=L2?-(ax*dx+ay*dy)/L2:0;t=Math.max(0,Math.min(1,t));const d=Math.hypot(ax+t*dx,ay+t*dy);if(d<best)best=d;}return best;}
+/*VOZ-INI*/
+/* ===================== Voz em português — fonte única (src/comum/voz.js) =====================
+ O build copia este arquivo, sem mudar nada, para dentro dos apps de celular (entre os marcadores VOZ-INI e VOZ-FIM). Edite só aqui.
+ Sem dependências. Nunca lê português com voz de outro idioma: sem voz em português ficam os sons curtos e o texto na tela.
+ Voz.iniciar({pref,aoTexto}) · vozes() · falar(texto,{prio,ttl,id,pos}) · som(nome) · calar() · testar(uri) · estado() · texto(t) · dist(m) · passo(m,kmh,raio) */
+const Voz=(function(){'use strict';
+ const G=typeof globalThis!=='undefined'?globalThis:window,TTL=[6000,8000,15000,20000],SOM=['atencao','atencao','chegada','ok'],MAX=160,JUNTA=150;
+ let P={on:false,voz:'',vol:1,vel:1},aoTexto=null,Q=[],cur=null,tok=0,tm=0,bt=0,pronto=false,ctx=null,solto=false,MOT='',ruim={};
+ const syn=()=>G.speechSynthesis&&G.SpeechSynthesisUtterance?G.speechSynthesis:null,lim=(v,a,b,d)=>{v=+v;return isFinite(v)&&v?Math.min(b,Math.max(a,v)):d;};
+ /* ---------- normalizador: o que está escrito → o que se fala ---------- */
+ /* inverso das abreviações do Estúdio (10_state: TYPE_ABBR e TITLE_ABBR) + as que aparecem nos cadastros; o teste confere ida e volta */
+ const TIPO={'Marg.':'Marginal','R.':'Rua','Av.':'Avenida','Tv.':'Travessa','Trav.':'Travessa','Pç.':'Praça','Pça.':'Praça','Pc.':'Praça','Rod.':'Rodovia','Al.':'Alameda','Estr.':'Estrada'};
+ const TIT={'Dra.':'Doutora','Dr.':'Doutor','Ver.':'Vereador','Profa.':'Professora','Prof.':'Professor','Cel.':'Coronel','Pe.':'Padre','N. Sra.':'Nossa Senhora','N. S.':'Nossa Senhora','Sra.':'Senhora','Sr.':'Senhor','Sto.':'Santo','Sta.':'Santa','Pres.':'Presidente','Gov.':'Governador','Dep.':'Deputado','Eng.':'Engenheiro','Cap.':'Capitão','Gen.':'General','Mons.':'Monsenhor','Sen.':'Senador','Maj.':'Major','Ten.':'Tenente','Sgt.':'Sargento','Jd.':'Jardim','Res.':'Residencial','Cond.':'Condomínio','Esc.':'Escola'};
+ const rx=k=>k.replace(/\./g,'\\.').replace(/ /g,'\\s*'),par=T=>Object.keys(T).map(k=>[rx(k)+'|'+rx(k.toUpperCase()),T[k]]);
+ /* o tipo da via só no começo ou depois de separador/preposição (“João R. Silva” não vira “Rua Silva”); o título só antes de uma palavra */
+ const RT=par(TIPO).map(([k,v])=>[new RegExp('(^|[,;:(/·–—-]\\s*|\\s(?:com|na|da|e|pela|até|x)\\s+)(?:'+k+')\\s*(?=[\\p{L}\\d])','gu'),v]),RI=par(TIT).map(([k,v])=>[new RegExp('(^|[^\\p{L}\\d])(?:'+k+')\\s*(?=\\p{L})','gu'),v]);
+ const U='zero um dois três quatro cinco seis sete oito nove dez onze doze treze quatorze quinze dezesseis dezessete dezoito dezenove'.split(' '),D='  vinte trinta quarenta cinquenta sessenta setenta oitenta noventa'.split(' '),C=' cento duzentos trezentos quatrocentos quinhentos seiscentos setecentos oitocentos novecentos'.split(' '),ORD=' primeiro segundo terceiro quarto quinto sexto sétimo oitavo nono décimo'.split(' ');
+ function num(n,f){n=Math.round(+n);if(!isFinite(n)||n<0||n>999999)return String(n);
+  if(n<20)return f&&n===1?'uma':f&&n===2?'duas':U[n];if(n<100)return D[n/10|0]+(n%10?' e '+num(n%10,f):'');if(n===100)return'cem';
+  if(n<1000)return(f&&n>=200?C[n/100|0].replace(/os$/,'as'):C[n/100|0])+(n%100?' e '+num(n%100,f):'');
+  const k=n/1000|0,r=n%1000;return(k===1?'mil':num(k,f)+' mil')+(r?(r<100||r%100===0?' e ':' ')+num(r,f):'');}
+ const val=s=>+String(s).replace(/\.(?=\d{3}\b)/g,'').replace(',','.');
+ const km=s=>{const m=Math.round(val(s)*1000),k=m/1000|0,r=m%1000;return k?num(k)+(k===1?' quilômetro':' quilômetros')+(r?' e '+num(r):''):num(m)+' metros';};
+ const hora=(h,m)=>{h=+h;m=+m;if(!m)return h===0?'meia-noite':h===12?'meio-dia':num(h,true)+(h===1?' hora':' horas');return(h===0?'meia-noite':num(h,true))+' e '+num(m);};
+ const FEM='(?=\\s+(?:paradas?|viage(?:m|ns)|linhas?|horas?|pessoas?|ruas?|vez(?:es)?|quadras?|vistorias?|entradas?|saídas?)(?![\\p{L}]))',UF='BR|AC|AL|AM|AP|BA|CE|DF|ES|GO|MA|MG|MS|MT|PA|PB|PE|PI|PR|RJ|RN|RO|RR|RS|SC|SE|SP|TO|LMG|AMG';
+ const R={fem:new RegExp('\\b(\\d{1,6})\\b'+FEM,'gu'),rod:new RegExp('\\b('+UF+')[- ]?(\\d{2,3})\\b','g')};
+ function texto(t){let s=' '+String(t==null?'':t).replace(/\p{Extended_Pictographic}|[\uFE0F\u200D*_#|<>]/gu,' ').replace(/\bP\d{4}\b/g,' ')+' ';s=s.replace(/\s+/g,' ').replace(/^[\s·–—:,-]+/,'');
+  for(let i=0;i<2;i++)for(const[re,v]of RT)s=s.replace(re,(_,a)=>a+v+' ');for(const[re,v]of RI)s=s.replace(re,(_,a)=>a+v+' ');
+  return s.replace(R.rod,(_,u,n)=>u.split('').join(' ')+' '+(n[0]==='0'?'zero '+num(n):num(n)))
+   .replace(/\b(\d[\d.]*(?:,\d+)?)\s*km\/h\b/gi,(_,n)=>num(val(n))+' quilômetros por hora').replace(/\b(\d[\d.]*(?:,\d+)?)\s*km\b/gi,(_,n)=>km(n)).replace(/\bkm\s+(?=\d)/gi,'quilômetro ')
+   .replace(/\b(\d[\d.]*(?:,\d+)?)\s*(?:m|metros?)\b(?![²³])/g,(_,n)=>num(val(n))+(Math.round(val(n))===1?' metro':' metros'))
+   .replace(/\b([01]?\d|2[0-3])(?::|h)([0-5]\d)\b(?:\s*h\b)?/g,(_,h,m)=>hora(h,m)).replace(/\b(\d{1,3})\s*min\b/g,(_,n)=>num(n)+(+n===1?' minuto':' minutos'))
+   .replace(/\bn[º°o]\.?\s*(?=\d)/gi,'número ').replace(/\b(\d{1,2})º/g,(a,n)=>ORD[+n]||a).replace(/\bADM\b/g,'Administrativo').replace(/\bs\/n\b/gi,'sem número').replace(/\bc\/\s*/g,'com ').replace(/\bp\/\s*/g,'para ')
+   .replace(R.fem,(_,n)=>num(n,true)).replace(/\b(\d{1,3}(?:\.\d{3})+|\d{1,6})(?:,(\d{1,2}))?\b/g,(_,a,d)=>num(val(a))+(d?' vírgula '+(d[0]==='0'?'zero ':'')+num(d):''))
+   .replace(/\p{L}+/gu,w=>w.length>4&&w===w.toUpperCase()?w[0]+w.slice(1).toLowerCase():w)
+   .replace(/\s*[–—·;/]\s*|\s+-\s+/g,', ').replace(/&/g,' e ').replace(/\s+([,.:!?])/g,'$1').replace(/,(?:\s*,)+/g,',').replace(/\s+/g,' ').replace(/^[\s,.:]+|[\s,:]+$/g,'');}
+ /* distância para falar: de 50 em 50 m acima de 200 m; de 10 em 10 abaixo */
+ const dist=m=>m>=975?(Math.round(m/100)/10).toLocaleString('pt-BR')+' km':(m>200?Math.round(m/50)*50:Math.max(10,Math.round(m/10)*10))+' m';
+ /* cadência: 0 longe · 1 = 400 m (800 m acima de 70 km/h) · 2 = 100 m · 3 = chegou */
+ const passo=(m,kmh,raio)=>m<=(raio||30)?3:m<=100?2:m<=(kmh>70?800:400)?1:0;
+ const curto=s=>{if(s.length<=MAX)return s;const a=s.slice(0,MAX+1),k=Math.max(a.lastIndexOf('. '),a.lastIndexOf(', '));return a.slice(0,k>MAX/2?k:a.lastIndexOf(' ')).replace(/[\s,.]+$/,'');};
+ /* ---------- escolha da voz ---------- */
+ const lg=v=>String(v.lang||'').toLowerCase().replace(/_/g,'-').replace(/^por\b/,'pt').replace(/-bra\b/,'-br');
+ function vozes(){const s=syn(),off=G.navigator&&G.navigator.onLine===false;let L=[];try{L=s?Array.from(s.getVoices()||[]):[];}catch(e){}
+  return L.filter(v=>/^pt(-|$)/.test(lg(v))).map(v=>{const br=lg(v).startsWith('pt-br'),nat=/natural|neural|online|enhanced|premium|siri/i.test(v.name+' '+v.voiceURI),id=v.voiceURI||v.name,esc=!!P.voz&&P.voz===id;
+   return{v,id,nome:v.name,lang:v.lang,local:!!v.localService,ok:(!off||!!v.localService)&&!(ruim[id]>Date.now()),nota:(esc?1000:0)+(br?100:20)+(nat?40:0)+(v.localService?30:0),motivo:[esc&&'escolhida por você',br?'português do Brasil':'outro português',nat&&'voz natural',v.localService?'funciona sem internet':'precisa de internet'].filter(Boolean).join(' · ')};})
+   .sort((a,b)=>b.ok-a.ok||b.nota-a.nota||a.nome.localeCompare(b.nome));}
+ const voz=()=>{const x=vozes()[0];return x&&x.ok?x:null;};
+ function estado(){const v=voz(),off=G.navigator&&G.navigator.onLine===false,A=!!(G.AudioContext||G.webkitAudioContext);let st='pronta',motivo=v?v.nome+' · '+v.motivo:'';
+  if(!v){st=A?'so-som':'muda';motivo=!syn()?'este navegador não fala; ficam os sons e o texto':off?'sem internet e sem voz em português no aparelho; ficam os sons e o texto':'não há voz em português neste aparelho; ficam os sons e o texto';}
+  if(!P.on){st='muda';motivo='voz desligada';}else if(MOT&&st==='pronta')motivo=MOT;return{st,motivo,voz:v?v.id:'',falando:!!cur,fila:Q.length};}
+ /* precisa de um toque da pessoa: é o que libera o áudio no iPhone e no Chrome */
+ function iniciar(o){o=o||{};if(o.pref)P={...P,...o.pref,vol:lim(o.pref.vol,.1,1,1),vel:lim(o.pref.vel,.6,1.6,1)};if(o.aoTexto)aoTexto=o.aoTexto;const s=syn();
+  try{const A=G.AudioContext||G.webkitAudioContext;ctx=ctx||(A?new A():null);if(ctx&&ctx.state==='suspended')ctx.resume();}catch(e){}
+  if(s&&!solto){solto=true;try{const u=new G.SpeechSynthesisUtterance('');u.volume=0;s.speak(u);}catch(e){}}
+  if(!P.on)calar();if(pronto||!s||vozes().length){pronto=true;bomba();return Promise.resolve(estado());}
+  /* a lista de vozes pode chegar depois da abertura: escuta o aviso e confere de novo por 3 s */
+  return new Promise(res=>{let n=0,t=0;const fim=()=>{clearInterval(t);s.removeEventListener&&s.removeEventListener('voiceschanged',ver);pronto=true;bomba();res(estado());},ver=()=>{if(vozes().length||++n>=12)fim();};s.addEventListener&&s.addEventListener('voiceschanged',ver);t=setInterval(ver,250);});}
+ /* ---------- fila: 0 crítica · 1 manobra · 2 ponto · 3 informação; o menor número interrompe o maior ---------- */
+ function falar(t,o){o=o||{};t=String(t==null?'':t).trim();if(!P.on||!t)return false;const prio=Math.min(3,Math.max(0,o.prio==null?3:o.prio|0)),it={t,prio,id:o.id||'',pos:o.pos==null?null:+o.pos,exp:Date.now()+(o.ttl||TTL[prio])};
+  if(it.id){if(cur&&cur.id===it.id)return false;Q=Q.filter(x=>x.id!==it.id);}
+  /* dois eventos a menos de 150 m viram uma frase só */
+  const a=it.pos==null||!prio?null:Q.find(x=>x.pos!=null&&x.prio&&!x.dois&&Math.abs(x.pos-it.pos)<JUNTA);
+  if(a){const[x,y]=a.pos<=it.pos?[a,it]:[it,a],j=x.t.replace(/[.!\s]+$/,'')+' e, em seguida, '+y.t[0].toLowerCase()+y.t.slice(1);if(texto(j).length<=MAX){Object.assign(a,{t:j,prio:Math.min(a.prio,prio),exp:Math.min(a.exp,it.exp),pos:x.pos,dois:true});return fura(a);}}
+  Q.push(it);return fura(it);}
+ function fura(it){Q.sort((a,b)=>a.prio-b.prio);if(cur&&it.prio<cur.prio)corta();bomba();return true;}
+ function corta(){tok++;clearTimeout(tm);cur=null;try{syn()&&syn().cancel();}catch(e){}}
+ function calar(){Q=[];corta();}
+ function bomba(){if(cur||bt||!pronto)return;bt=setTimeout(()=>{bt=0;prox();},40);}
+ function fim(k){if(k!==tok||!cur)return;clearTimeout(tm);cur=null;bomba();}
+ function prox(){if(cur)return;const n=Date.now();Q=Q.filter(x=>x.exp>n);const it=Q.shift();if(!it)return;try{aoTexto&&aoTexto(it.t,it.prio);}catch(e){}
+  const v=voz(),k=++tok;cur=it;if(!v){som(SOM[it.prio]);tm=setTimeout(()=>fim(k),700);return;}diz(curto(texto(it.t)),v,k);}
+ function diz(t,v,k){const s=syn(),u=new G.SpeechSynthesisUtterance(t);u.voice=v.v;u.lang=v.v.lang;u.rate=P.vel;u.volume=P.vol;if(cur)cur.u=u;/* a referência evita que o Chrome descarte a fala antes do fim */
+  u.onend=()=>{MOT='';fim(k);};u.onerror=e=>{const x=e&&e.error;if(x==='not-allowed')MOT='toque em “Testar voz” para liberar o áudio';else if(/network|unavailable|failed/.test(x||''))ruim[v.id]=Date.now()+300000;fim(k);};
+  try{s.resume&&s.resume();s.speak(u);}catch(e){fim(k);return;}
+  tm=setTimeout(()=>{if(k===tok&&cur){try{s.cancel();}catch(e){}fim(k);}},3000+t.length*110/P.vel);}/* vigia: navegador que não avisa o fim não prende a fila */
+ /* fala a frase de teste na hora (dentro do toque), mesmo com a voz desligada; uri vazio = a melhor voz */
+ function testar(uri){calar();const L=vozes(),v=L.find(x=>x.id===uri)||voz();if(!v){som('chegada');return false;}cur={t:'',prio:3,id:'teste'};diz(texto('Próximo ponto: R. Ver. João da Silva, 130, em 350 m. Programado 05:40.'),v,++tok);return true;}
+ /* ---------- sons curtos gerados no aparelho (sem arquivo e sem internet): [frequência, início, duração] ---------- */
+ const NOTAS={atencao:[[880,0,.14],[880,.2,.14],[1175,.4,.2]],chegada:[[659,0,.14],[988,.16,.28]],ok:[[1047,0,.12]],erro:[[233,0,.2],[196,.24,.32]]};
+ function som(n){if(!ctx||!NOTAS[n])return false;try{const t=ctx.currentTime+.01;for(const[f,a,d]of NOTAS[n]){const o=ctx.createOscillator(),g=ctx.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.0001,t+a);g.gain.exponentialRampToValueAtTime(Math.max(.001,.35*P.vol),t+a+.02);g.gain.exponentialRampToValueAtTime(.0001,t+a+d);o.connect(g);g.connect(ctx.destination);o.start(t+a);o.stop(t+a+d+.03);}return true;}catch(e){return false;}}
+ return{iniciar,vozes,falar,som,calar,testar,estado,texto,dist,passo};
+})();
+/*VOZ-FIM*/
+/* 2.15.0 — voz no acompanhamento: desligada por padrão; a escolha fica neste celular ('rsc-voz') */
+let VZ={on:false,voz:'',vol:1,vel:1,dit:0},VZM={k:'',i:null,p:0,off:'',fim:0};try{VZ={...VZ,...JSON.parse(localStorage.getItem('rsc-voz')||'{}')};}catch{}
+const vozSave=()=>{try{localStorage.setItem('rsc-voz',JSON.stringify(VZ));}catch{}};
+function vozBtn(){const b=$('btnVoz');if(!b)return;b.textContent=VZ.on?'🔊':'🔇';b.setAttribute('aria-pressed',VZ.on);b.title=VZ.on?'Voz ligada — toque para desligar':'Ligar a voz do acompanhamento';}
+/* liga e desliga (precisa do toque para o navegador liberar o áudio) */
+async function vozSet(on){VZ.on=on??!VZ.on;vozSave();vozBtn();VZM={k:'',i:null,p:0,off:'',fim:0};const e=await Voz.iniciar({pref:VZ});if(VIEW.v==='voz')render();
+ if(!VZ.on)return toast('Voz desligada.');toast(e.st==='pronta'?'🔊 Voz ligada: aviso o próximo ponto, a chegada e a saída do traçado.':'🔔 '+e.motivo+'.',e.st==='pronta'?'ok':'warn',5000);Voz.falar('Voz ligada.',{prio:3,id:'liga'});if(AC&&AC.status==='run'&&GPS)vozTick(GPS);}
+function vozView(){setHead('Voz','próximo ponto, chegada e saída do traçado');if(MAP){LAY.clearLayers();TRAIL.clearLayers();}const L=Voz.vozes(),e=Voz.estado(),sem=!L.some(x=>x.ok);
+ $('sheet').innerHTML=`<div class="grab" onclick="sheetSize()"></div><button class="big ${VZ.on?'on':''}" role="switch" aria-checked="${VZ.on}" onclick="vozSet()"><span class="ic">${VZ.on?'🔊':'🔇'}</span><span><b>Voz ${VZ.on?'ligada':'desligada'}</b><small>No acompanhamento, o celular fala o próximo ponto, a chegada e quando sair do traçado. Também lê a pergunta “Passou sem parar?”.</small></span></button>
+ <div class="note ${sem?'warn':'ok'}" id="vzSt">${sem?'<b>Sem voz em português neste celular'+(navigator.onLine?'':' (sem internet)')+'.</b> Ficam os sons curtos e o texto na tela; o app nunca lê português com voz de outro idioma. No Android, instale “Português (Brasil)” em Configurações → Conversão de texto em voz.':'Voz em uso: <b>'+esc(L[0].nome)+'</b> · '+esc(L[0].motivo)}</div>
+ <h3>Testar voz</h3><div class="btns"><button class="p" onclick="vozTest()">▶ Ouvir a frase de teste</button><button onclick="Voz.iniciar({pref:VZ});Voz.som('chegada')">🔔 Som de chegada</button><button onclick="Voz.iniciar({pref:VZ});Voz.som('atencao')">⚠ Som de atenção</button></div>
+ <label class="vrg"><span>Volume</span><input type="range" min="0.2" max="1" step="0.1" value="${VZ.vol}" oninput="VZ.vol=+this.value;vozAj(this)" aria-label="Volume da voz"><output>${Math.round(VZ.vol*100)}%</output></label>
+ <label class="vrg"><span>Velocidade</span><input type="range" min="0.7" max="1.4" step="0.1" value="${VZ.vel}" oninput="VZ.vel=+this.value;vozAj(this)" aria-label="Velocidade da voz"><output>${Math.round(VZ.vel*100)}%</output></label>
+ ${L.length?`<h3>Escolher a voz</h3><div class="vsel" role="radiogroup" aria-label="Voz">${[{id:'',nome:'Automática (recomendado)',motivo:'a melhor voz em português deste celular',ok:true},...L].map(x=>`<label class="${VZ.voz===x.id?'on':''}"><input type="radio" name="vz" value="${esc(x.id)}" ${VZ.voz===x.id?'checked':''} onchange="VZ.voz=this.value;vozSave();Voz.iniciar({pref:VZ});vozTest();render()"><span><b>${esc(x.nome)}</b><small>${esc(x.motivo)}${x.ok?'':' · indisponível agora'}</small></span></label>`).join('')}</div>`:''}
+ <p class="small mut">A voz é do próprio celular ou do navegador. Os sons curtos funcionam sem internet. O volume também depende do volume de mídia do aparelho.${e.st==='muda'&&VZ.on?' '+esc(e.motivo):''}</p>`;}
+function vozAj(el){el.parentElement.querySelector('output').textContent=Math.round(el.value*100)+'%';vozSave();Voz.iniciar({pref:VZ});}
+function vozTest(){Voz.iniciar({pref:VZ}).then(()=>{if(VIEW.v==='voz'&&!$('vzSt'))render();});if(!Voz.testar(VZ.voz))toast('Sem voz em português: tocou só o som.','warn');}
+/* a cada leitura do GPS: fala só quando algo muda (ponto novo, 400 m, 100 m, chegada, saiu ou voltou ao traçado) */
+function vozTick(p){if(!VZ.on||!AC||AC.status!=='run')return;const r=acRoute(AC);if(!r)return;if(VZM.k!==AC.id)VZM={k:AC.id,i:null,p:0,off:'',fim:0};
+ const pre=acPre(AC),off=!pre&&AC.off.find(o=>!o.end);if(off&&VZM.off!==off.at){VZM.off=off.at;Voz.som('atencao');Voz.falar('Atenção: fora do traçado planejado. Se for desvio, registre a parada com o motivo.',{prio:0,id:'off'});}else if(!off&&VZM.off){VZM.off='';Voz.falar('De volta ao traçado.',{prio:3,id:'off'});}
+ const i=pre?0:nextIdx(),s=i>=0?r.stops[i]:null;if(!s){if(!VZM.fim){VZM.fim=1;Voz.falar('Todos os pontos foram registrados. Siga até o destino e finalize.',{prio:3,id:'pt'});}return;}
+ const d=dm(p,s),k=Voz.passo(d,p.kmh||0,AC.cfg.tol),novo=VZM.i!==i;if(!novo&&k<=VZM.p)return;const nm='ponto '+(s.n||i+1)+': '+s.name;VZM.i=i;VZM.p=k;
+ if(k===3){Voz.som('chegada');Voz.falar('Chegou ao '+nm+'.',{prio:1,id:'pt'});return;}
+ Voz.falar(novo?'Próximo '+nm+(s.ref?', '+s.ref:'')+', em '+Voz.dist(d)+'.'+(s.t&&!acCar(AC)?' Programado '+s.t+'.':''):'Em '+Voz.dist(d)+', '+nm+'.',{prio:k===2?1:2,id:'pt'});}
+/* 2.15.0 — ditar a observação: opcional, só com o veículo parado, e o botão só existe com internet e navegador compatível (o áudio vai para o serviço de voz do navegador) */
+const DitR=()=>window.SpeechRecognition||window.webkitSpeechRecognition;let REC=null;
+const ditOk=()=>typeof DitR()==='function'&&navigator.onLine;
+const ditBtn=id=>typeof DitR()==='function'?`<button type="button" class="sm dit" data-dit="${id}" ${ditOk()?'':'hidden'} onclick="ditar('${id}')">🎤 Ditar</button>`:'';
+const ditSync=()=>document.querySelectorAll('.dit').forEach(b=>b.hidden=!ditOk());addEventListener('online',ditSync);addEventListener('offline',()=>{REC?.abort();ditSync();});
+const andando=()=>!!GPS&&Date.now()-GPS.at<60000&&(GPS.kmh||0)>7;
+async function ditar(id){if(REC){REC.stop();return;}if(!ditOk())return;if(andando()){toast('O veículo está em movimento ('+Math.round(GPS.kmh)+' km/h). Pare em local seguro para ditar.','warn',6000);return;}
+ const semGps=!GPS||Date.now()-GPS.at>=60000;
+ if(!VZ.dit||semGps){const v=await modal(`<h2>🎤 Ditar a observação</h2>${VZ.dit?'':'<p>O áudio é enviado pela internet ao serviço de voz do navegador (Google, Apple ou Microsoft) para virar texto. O Estúdio de Rotas não guarda o áudio.</p><p><b>Não diga nomes de passageiros nem endereços de pessoas.</b></p>'}${semGps?'<p>Sem GPS agora: não dá para conferir a velocidade. Só continue com o <b>veículo parado</b>.</p>':'<p class="small mut">Use só com o veículo parado.</p>'}`,[{t:semGps?'Estou parado — ditar':'Entendi — ditar',c:'p',v:1},{t:'Cancelar',v:0}]);if(v!==1)return;VZ.dit=1;vozSave();}
+ const el=$(id),b=document.querySelector('[data-dit="'+id+'"]');if(!el||!b)return;Voz.calar();const R=DitR(),rec=new R();REC=rec;rec.lang='pt-BR';rec.interimResults=false;rec.maxAlternatives=1;b.classList.add('on');b.textContent='⏹ Parar';
+ rec.onresult=e=>{const x=[...e.results].map(a=>a[0].transcript).join(' ').trim();if(!x||!el.isConnected)return;el.value=(el.value.trim()+' '+x).trim();el.dispatchEvent(new Event('input',{bubbles:true}));};
+ rec.onerror=e=>{const m={'not-allowed':'O microfone está bloqueado para este site.','service-not-allowed':'Este navegador não liberou o ditado.','no-speech':'Não ouvi nada. Tente de novo.','network':'Sem conexão com o serviço de voz. Digite a observação.'}[e.error];if(e.error!=='aborted')toast(m||'O ditado não funcionou agora. Digite a observação.','warn',5000);};
+ rec.onend=()=>{if(REC===rec)REC=null;b.classList.remove('on');b.textContent='🎤 Ditar';};try{rec.start();}catch{rec.onend();}}
 /* ---------- telas ---------- */
 function go(v){VIEW=v;render();}
 function curStop(){const pk=pkgOf(VIEW.pk);if(!pk)return null;if(VIEW.r==='§avulsos')return pk.points[VIEW.i]||null;if(VIEW.r==='§novos')return VIEW.novo||null;return routeOf(pk,VIEW.r)?.stops[VIEW.i]||null;}
 function setHead(t,sub){$('hTitle').innerHTML='<span class="t">'+esc(t)+'</span>'+(sub?'<small>'+esc(sub)+'</small>':'');setHH();}
-function render(){renderSt();dnavSync();const sh=$('sheet');sh.classList.remove('min');const v=VIEW.v;if(v!=='acRun'&&NAV)navSet(false);$('btnBack').hidden=v==='home'||v==='acRun';const run=v==='acRun';document.body.classList.toggle('running',run);$('hud').hidden=!run;$('runbar').hidden=!run;sh.hidden=run;if(!run)$('banner').hidden=true;
- if(v==='home')return homeView();if(v==='vist')return vistView();if(v==='route')return routeView();if(v==='point')return pointView();if(v==='form')return formView();if(v==='send')return sendView();if(v==='envios')return enviosView();
+function render(){REC?.abort();renderSt();dnavSync();vozBtn();const sh=$('sheet');sh.classList.remove('min');const v=VIEW.v;if(v!=='acRun'&&NAV)navSet(false);$('btnBack').hidden=v==='home'||v==='acRun';const run=v==='acRun';document.body.classList.toggle('running',run);$('hud').hidden=!run;$('runbar').hidden=!run;sh.hidden=run;if(!run)$('banner').hidden=true;
+ if(v==='home')return homeView();if(v==='vist')return vistView();if(v==='route')return routeView();if(v==='point')return pointView();if(v==='form')return formView();if(v==='send')return sendView();if(v==='envios')return enviosView();if(v==='voz')return vozView();
  if(v==='acNew')return acNewView();if(v==='acHead')return acHeadView();if(v==='acRun')return acRunView();if(v==='acStop')return acStopView();if(v==='acEnd')return acEndView();}
 /* início: as duas tarefas de campo */
 function homeView(){setHead(APP,ME?ME+(MAT?' · mat. '+MAT:''):'Acompanhamento de linha e vistoria de pontos');if(MAP){LAY.clearLayers();TRAIL.clearLayers();}const n=pendingExport(),hp=HIST.filter(a=>!a.sent).length;
@@ -271,7 +395,7 @@ function homeView(){setHead(APP,ME?ME+(MAT?' · mat. '+MAT:''):'Acompanhamento d
   else h+=`<button class="big" onclick="acStart()"><span class="ic">🚌</span><span><b>Acompanhar uma viagem</b><small>Siga a linha pelo GPS, registre as paradas, os embarques e desembarques e o checklist.</small></span></button>`;
   h+=`<button class="big" onclick="go({v:'vist'})"><span class="ic">📍</span><span><b>Vistoriar pontos</b><small>Vistoria de segurança: riscos, matriz, medidas, parecer e fotos${n?' · <b style="color:var(--warn)">'+n+' vistoria(s) a enviar</b>':''}.</small></span></button>`;
   if(HIST.length){h+=`<h3>Acompanhamentos feitos neste celular</h3>`+HIST.slice(0,15).map((a,i)=>{const m=acMetrics(a);return `<div class="card" onclick="go({v:'acEnd',h:${i}})"><span class="num ${a.sent?'feito':''}">${a.mode==='A'?'A':acCar(a)?'🚗':'B'}</span><div class="grow" style="min-width:0"><b>${esc(a.head.linha)} · ${esc(a.head.sentido)}</b><small>${esc(fdt(a.head.data))} ${esc(a.head.hIni||'')}–${esc(a.head.hFim||'')} · ${m.nStops} parada(s) · ${m.out?'<b style="color:var(--bad)">'+m.out+' fora do ponto</b>':'todas no ponto'}</small></div><span class="chip ${a.sent?'ok':'warn'}">${a.sent?'enviado':'a enviar'}</span><button class="sm del" title="Excluir este acompanhamento" aria-label="Excluir o acompanhamento ${esc(a.head.linha)} ${esc(a.head.sentido)}" onclick="event.stopPropagation();acDel(${i})">🗑</button></div>`;}).join('');}
-  h+=`<div class="btns"><button onclick="$('file').click()">📂 Abrir outro pacote</button><button onclick="setMe()">👤 ${ME?'Trocar nome':'Seu nome'}</button></div>`;}
+  h+=`<div class="btns"><button onclick="$('file').click()">📂 Abrir outro pacote</button><button onclick="setMe()">👤 ${ME?'Trocar nome':'Seu nome'}</button><button onclick="go({v:'voz'})">${VZ.on?'🔊 Voz ligada':'🔇 Testar voz'}</button></div>`;}
  if(!window.isSecureContext)h+=`<div class="note bad"><b>⚠ GPS bloqueado neste modo de abertura.</b> O app foi aberto pelo Google Drive ou como arquivo, e o celular só libera o GPS para endereços <b>https</b>. Abra o Estúdio de Rotas Campo pelo link https e use “Adicionar à tela inicial”. A vistoria e o envio funcionam assim mesmo.</div>`;
  if(DB.mode!=='idb')h+=`<div class="note warn">${DB.mode==='ls'?'Este navegador guarda pouco espaço: envie os resultados com frequência.':'Este navegador não deixou guardar dados: <b>envie o resultado antes de fechar</b>, ou abra este arquivo pelo Chrome.'}</div>`;
  h+=`<p class="small mut" style="margin-top:14px">${APP}. Os pacotes não têm nomes nem endereços de passageiros. Tudo fica neste celular até você enviar${hp?' · '+hp+' acompanhamento(s) a enviar':''}.</p>`;$('sheet').innerHTML=h;}
@@ -445,7 +569,7 @@ async function formView(){const pk=pkgOf(VIEW.pk),s=curStop();if(!pk||!s)return 
  setHead('Vistoria de segurança',s.name);$('sheet').classList.add('full');const F=FORM;
  $('sheet').innerHTML=`<div class="grab" onclick="sheetSize()"></div><h2>🦺 ${esc(s.name)}</h2>
  <div class="kv"><span>Rota</span><b>${r?esc(r.code||r.name)+' · '+esc(r.dir):'—'}</b><span>Referência</span><b>${esc(s.ref||'—')}</b><span>Coordenadas</span><b>${(+s.lat).toFixed(6)}, ${(+s.lon).toFixed(6)}</b><span>Avaliador</span><b>${esc(ME||'—')}${MAT?' · mat. '+esc(MAT):''}</b></div>${!ME||!MAT?'<div class="note warn">Informe seu nome e matrícula (vão no relatório): <a href="#" onclick="setMe();return false">definir</a>.</div>':''}${sstPrev(pk,s)?`<div class="note warn">Este ponto já tem vistoria de segurança (${esc(clsOf(sstPrev(pk,s))[0])} · ${esc(verTxt(sstPrev(pk,s)))}). Ao salvar, você confirma se ela deve ser substituída.${F.keepIdx?.length?' Os dados dela já estão preenchidos e as '+F.keepIdx.length+' foto(s) dela continuam valendo — mude só o que precisa e adicione só a foto que falta.':''}</div>`:''}
- <h3>Condição observada <i class="req">*</i></h3><textarea id="sObs" rows="3" placeholder="ex.: ponto em frente a comércio; calçada ampla e segura; sem cobertura" oninput="FORM.obs=this.value">${esc(F.obs)}</textarea>
+ <h3>Condição observada <i class="req">*</i></h3><textarea id="sObs" rows="3" placeholder="ex.: ponto em frente a comércio; calçada ampla e segura; sem cobertura" oninput="FORM.obs=this.value">${esc(F.obs)}</textarea>${ditBtn('sObs')}
  <h3>Aspectos e riscos identificados</h3><div class="pills">${SST_ASP.map(([k,l,ag,ri,co])=>`<button type="button" class="pill ${F.asp.has(k)?'on':''}" data-asp="${k}" aria-pressed="${F.asp.has(k)}" onclick="sstAsp('${k}')">${l}<small>${esc(ri)} → ${esc(co)}</small></button>`).join('')}</div>${sstAspXHtml()}
  ${sstMxHtml()}${sstClsHtml()}${sstMedHtml()}
  <h3>Parecer técnico</h3><label class="f"><span>Justificativa <i>*</i></span><textarea id="sJust" rows="3" placeholder="ex.: boas condições de calçada e segurança, porém grande fluxo de veículos em horários de pico e sem cobertura" oninput="FORM.just=this.value">${esc(F.just)}</textarea></label>
@@ -598,7 +722,7 @@ function passBus(p){const r=acRoute(AC);if(!r||VIEW.v!=='acRun'||!$('modal').hid
  for(let i=0;i<r.stops.length;i++){const s=r.stops[i];if(v.has(i)||AC.passAsk.includes(i)||STOPIDX[i]==null||STOPIDX[i]>=(AC.pi||0)||dm(p,s)<=Math.max(AC.cfg.tol*2,100))continue;
   AC.passAsk.push(i);const near=trailNear(s);if(!near||near.d>Math.max(AC.cfg.tol*1.6,80))continue;askPassed(i,s,near);return;}}
 function trailNear(s){let b=null;for(const t of AC.trail.slice(-150)){const d=dm({lat:t[0],lon:t[1]},s);if(!b||d<b.d)b={d,lat:t[0],lon:t[1],at:t[2]};}return b;}
-async function askPassed(i,s,near){const v=await modal(`<h2>Passou sem parar?</h2><p>O ônibus passou pelo <b>Ponto Nº ${esc(s.n||i+1)} — ${esc(s.name)}</b> às <b>${hhmm(near.at)}</b> sem registro de parada.</p><p class="small mut">Não havia passageiros no ponto?</p>`,[{t:'✅ Sim, sem passageiros — registrar a passagem',c:'ok',v:'sim'},{t:'Não — vou registrar a parada',v:0}]);
+async function askPassed(i,s,near){Voz.falar('Passou sem parar no ponto '+(s.n||i+1)+', '+s.name+', às '+hhmm(near.at)+'. Não havia passageiros no ponto?',{prio:1,id:'passou'});const v=await modal(`<h2>Passou sem parar?</h2><p>O ônibus passou pelo <b>Ponto Nº ${esc(s.n||i+1)} — ${esc(s.name)}</b> às <b>${hhmm(near.at)}</b> sem registro de parada.</p><p class="small mut">Não havia passageiros no ponto?</p>`,[{t:'✅ Sim, sem passageiros — registrar a passagem',c:'ok',v:'sim'},{t:'Não — vou registrar a parada',v:0}]);
  if(v!=='sim'||!AC||visited().has(i))return;const at=new Date(near.at).toISOString(),t0=Date.parse(AC.t0||AC.startAt),prev=AC.stops.filter(x=>Date.parse(x.at)<=near.at).at(-1);
  AC.stops.push({id:uid('pa'),at,lat:+near.lat,lon:+near.lon,acc:null,match:{i,n:s.n||i+1,name:s.name,d:Math.round(near.d),pid:s.pid||''},inTol:true,semPax:true,semGps:false,tipo:'Regular',motivo:'',motivoTxt:'',emb:0,des:0,obs:'Passou sem parar: sem passageiros no ponto',photo:'',prog:s.t||'',real:hhmm(near.at),refOk:null,refUp:null,bordo:acBordo(AC),tRel:Math.max(0,near.at-t0),dt:Math.max(0,near.at-(prev?Date.parse(prev.at):t0))});
  AC.stops.sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));AC.log.push({at,t:'passagem sem parada no ponto Nº '+(s.n||i+1)+' (sem passageiros)'});saveAll();toast('✓ Passagem registrada no Ponto Nº '+(s.n||i+1)+' às '+hhmm(near.at)+' — sem passageiros.','ok',4000);if(VIEW.v==='acRun'&&AC)acRunView();}
@@ -615,7 +739,7 @@ function modal(html,btns){return new Promise(res=>{const el=$('modal');el.innerH
  el.onclick=e=>{const b=e.target.closest('button[data-i]');if(!b)return;const it=btns[+b.dataset.i];if(it.ok&&it.ok(el)===false)return;el.hidden=true;el.innerHTML='';res(it.v);};setTimeout(()=>el.querySelector('select,button')?.focus(),60);});}
 /* exclui a viagem em andamento (fica livre para um acompanhamento novo) */
 async function acDiscard(){if(!AC)return;if(await modal('<h2>Excluir acompanhamento</h2><p>Deseja realmente excluir esta análise pendente?</p><p class="small mut">As paradas, fotos e o rastro desta viagem serão apagados deste celular. Não dá para desfazer.</p>',[{t:'🗑 Sim, excluir',c:'bad',v:1},{t:'Cancelar',v:0}])!==1||!AC)return;
- for(const s of AC.stops)if(s.photo)await DB.del('ph:'+s.photo);const id=AC.id;AC=null;STOP=null;FILA=FILA.filter(f=>f.ref?.ac!==id);wake(false);if(MAP){LAY.clearLayers();TRAIL.clearLayers();}await saveAll();toast('✓ Análise excluída com sucesso','ok');go({v:'home'});}
+ for(const s of AC.stops)if(s.photo)await DB.del('ph:'+s.photo);const id=AC.id;AC=null;STOP=null;Voz.calar();FILA=FILA.filter(f=>f.ref?.ac!==id);wake(false);if(MAP){LAY.clearLayers();TRAIL.clearLayers();}await saveAll();toast('✓ Análise excluída com sucesso','ok');go({v:'home'});}
 /* exclui um acompanhamento encerrado (enviado ou não) */
 async function acDel(i){const a=HIST[i];if(!a)return;if(await modal(`<h2>Excluir acompanhamento</h2><p>Deseja realmente excluir esta análise${a.sent?'':' pendente'}?</p><p class="small mut"><b>${esc(a.head.linha)} · ${esc(a.head.sentido)}</b> de ${esc(fdt(a.head.data))} — ${a.sent?'já foi enviada ao computador (lá ela continua).':'<b>ainda não foi enviada</b> e será perdida.'}</p>`,[{t:'🗑 Sim, excluir',c:'bad',v:1},{t:'Cancelar',v:0}])!==1)return;
  for(const s of a.stops)if(s.photo)await DB.del('ph:'+s.photo);HIST.splice(i,1);FILA=FILA.filter(f=>f.ref?.ac!==a.id);await saveAll();toast('✓ Análise excluída com sucesso','ok');go({v:'home'});}
@@ -712,7 +836,8 @@ function acTick(){if(!AC||AC.status!=='run'||!GPS)return;const p=GPS,t=AC.trail.
   if(acCar(AC))passCheck(p);else passBus(p);}
  if(MAP&&VIEW.v==='acRun')drawDone();
  if(MAP&&AC.follow&&VIEW.v==='acRun'){if(NAV)navMove();else navSet(true);}
- if(VIEW.v==='acRun'){hud();banner();}if(now-LASTSAVE>10000){LASTSAVE=now;saveAll();}}
+ if(REC&&andando()){REC.stop();toast('Ditado encerrado: o veículo voltou a andar.','warn');}
+ if(VIEW.v==='acRun'){hud();banner();}vozTick(p);if(now-LASTSAVE>10000){LASTSAVE=now;saveAll();}}
 function banner(){const el=$('banner');const o=AC.off.find(x=>!x.end),r=acRoute(AC);const end=r?.end||r?.stops.at(-1),i=nextIdx();
  const top=(HH()+$('hud').offsetHeight+8)+'px';if(o){el.className='banner off';el.style.top=top;el.innerHTML=`⚠ Fora do traçado planejado (${fmtM(o.max)}). Se for desvio, registre a parada com o motivo.`;el.hidden=false;return;}
  if(end&&GPS&&dm(GPS,end)<=Math.max(AC.cfg.tol,60)&&(AC.stops.length||i<0)){el.className='banner end';el.style.top=top;el.innerHTML=`<span class="grow">🏁 Chegando ao fim da linha.</span><button onclick="acFinishAsk()">Finalizar viagem</button>`;el.hidden=false;return;}
@@ -733,7 +858,7 @@ function acStopView(){const S=STOP,tol=AC.cfg.tol,car=acCar(AC),ps=S.match?acRou
  else h+=`<h3 id="${ps&&S.inTol?'stTipo':'stNext'}">Tipo de ponto</h3><div class="seg s2">${['Regular','Novo'].map(v=>`<label><input type="radio" name="tp" value="${v}" ${S.tipo===v?'checked':''} onchange="STOP.tipo=this.value;nextTo('#stPax')"><b>${v}</b></label>`).join('')}</div><small class="hint">Regular = ponto cadastrado na linha. Novo = parada em lugar que não é ponto da linha.</small>
  <h3 id="stPax">Passageiros</h3><div class="g2"><div><b style="display:block;text-align:center;margin-bottom:4px">⬆ Embarcaram</b><div class="ctr"><button onclick="acCnt('emb',-1)" aria-label="Menos um embarque">−</button><output id="c_emb">${S.emb}</output><button onclick="acCnt('emb',1)" aria-label="Mais um embarque">+</button></div></div><div><b style="display:block;text-align:center;margin-bottom:4px">⬇ Desembarcaram</b><div class="ctr"><button onclick="acCnt('des',-1)" aria-label="Menos um desembarque">−</button><output id="c_des">${S.des}</output><button onclick="acCnt('des',1)" aria-label="Mais um desembarque">+</button></div></div></div>
  <p class="small" style="text-align:center">A bordo depois desta parada: <b id="c_bordo">${Math.max(0,acBordo(AC)+S.emb-S.des)}</b></p>`;
- h+=`<h3>Observação</h3><textarea rows="2" placeholder="${car?'ex.: caçamba ocupando o ponto; melhor 20 m adiante, em frente à padaria':'ex.: passageiro pediu parada na esquina; ponto sem iluminação'}" oninput="STOP.obs=this.value">${esc(S.obs)}</textarea>
+ h+=`<h3>Observação</h3><textarea id="stObs" rows="2" placeholder="${car?'ex.: caçamba ocupando o ponto; melhor 20 m adiante, em frente à padaria':'ex.: passageiro pediu parada na esquina; ponto sem iluminação'}" oninput="STOP.obs=this.value">${esc(S.obs)}</textarea>${ditBtn('stObs')}
  <h3>Foto (opcional)</h3><div class="photos" id="sph">${S.photo?'':'<div class="addph" role="button" title="Tirar foto com a câmera" onclick="$(\'sphCam\').click()">📷<small>Câmera</small></div><div class="addph" role="button" title="Escolher da galeria ou dos arquivos" onclick="$(\'sphIn\').click()">🖼️<small>Galeria</small></div>'}</div><input type="file" id="sphIn" accept="image/*" hidden onchange="acPhoto(this.files[0]);this.value=''"><input type="file" id="sphCam" accept="image/*" capture="environment" hidden onchange="acPhoto(this.files[0]);this.value=''">
  <div class="sfoot"><button onclick="STOP=null;go({v:'acRun'})">Cancelar</button><button class="ok" onclick="acStopSave()">💾 Salvar ${car?'ponto':'parada'}</button></div>`;$('sheet').innerHTML=h;if(S.photo)acPhotoShow();}
 function acCnt(k,d){STOP[k]=Math.max(0,(+STOP[k]||0)+d);$('c_'+k).textContent=STOP[k];$('c_bordo').textContent=Math.max(0,acBordo(AC)+STOP.emb-STOP.des);}
@@ -760,7 +885,7 @@ async function acFinishAsk(){if(!AC)return;const r=acRoute(AC),v=visited(),car=a
  const res=await modal(`<h2>Finalizar a viagem?</h2>${body}`,[{t:'🏁 Finalizar',c:'ok',v:'end',ok:el=>{if(!car||!miss.length)return true;const sel=[...el.querySelectorAll('[data-miss]')],b=sel.find(x=>!x.value);if(b){b.focus();toast('Justifique todos os pontos sem check, ou volte e registre.','warn');return false;}JUST=sel.map(x=>({i:+x.dataset.miss,why:x.value}));return true;}},{t:car&&miss.length?'← Voltar e registrar':'Continuar a viagem',v:'back'},{t:'🗑 Descartar acompanhamento',c:'bad',v:'del'}]);
  if(res==='del')return acDiscard();if(res!=='end'||!AC)return;
  if(car&&miss.length)AC.miss=JUST.map(j=>{const x=miss.find(m=>m.i===j.i);return{...j,n:x.n,name:x.name};});
- AC.status='done';AC.nProg=r?.stops.length||0;AC.endAt=new Date().toISOString();if(car&&!AC.t0)AC.t0=AC.startAt;AC.head.hFim=hhmm(AC.endAt);const o=AC.off.find(x=>!x.end);if(o)o.end=AC.endAt;AC.log.push({at:AC.endAt,t:'fim'});HIST.unshift(AC);AC=null;wake(false);saveAll();go({v:'acEnd',h:0,ask:1});}
+ AC.status='done';AC.nProg=r?.stops.length||0;AC.endAt=new Date().toISOString();if(car&&!AC.t0)AC.t0=AC.startAt;AC.head.hFim=hhmm(AC.endAt);const o=AC.off.find(x=>!x.end);if(o)o.end=AC.endAt;AC.log.push({at:AC.endAt,t:'fim'});HIST.unshift(AC);AC=null;Voz.calar();wake(false);saveAll();go({v:'acEnd',h:0,ask:1});}
 /* 2.3: depois de finalizar, pergunta se envia; “não” pede confirmação e exclui do celular (com as fotos) */
 async function acAsk(x){const i=VIEW.h,a=HIST[i];if(!a)return go({v:'home'});
  if(x==='sim'){go({...VIEW,ask:0});if(CONN)await acCloud(i);else await acExport(i,true);return;}
@@ -947,6 +1072,7 @@ function dnavSync(){const v=VIEW.v,g=['vist','route','point','form','send'].incl
 setInterval(()=>{if(CONN&&navigator.onLine){flush();envPoll();identVerify();}},30000);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!['form','acStop','acHead'].includes(VIEW.v)&&!$('identBox')&&!$('staleBox')&&$('modal').hidden&&!$('btnBack').hidden)$('btnBack').click();});
 window.addEventListener('online',()=>flush());
+addEventListener('pointerdown',()=>{if(VZ.on)Voz.iniciar({pref:VZ});},{once:true});
 document.addEventListener('DOMContentLoaded',boot);
 </script>
 </body></html>
